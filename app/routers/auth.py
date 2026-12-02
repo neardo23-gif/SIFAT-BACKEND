@@ -1,4 +1,6 @@
 """Inicio de sesión. Lo llama solo el servidor del frontend (protegido con X-API-Key)."""
+import logging
+
 from fastapi import APIRouter, Depends
 from pydantic import Field
 
@@ -9,6 +11,7 @@ from ..esquemas import EMAIL, CambioPropio, Estricto
 from .usuarios import guardar_contrasena, validar_contrasena
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
+log = logging.getLogger("sifat.seguridad")
 
 MAX_INTENTOS = 5
 MINUTOS_BLOQUEO = 15
@@ -50,6 +53,7 @@ def login(datos: Credenciales, cur=Depends(obtener_conexion)):
                    WHERE id_usuario = %s""",
                 (MINUTOS_BLOQUEO, usuario["id_usuario"]),
             )
+            log.warning("SEGURIDAD cuenta_bloqueada id_usuario=%s origen=login", usuario["id_usuario"])
         else:
             cur.execute("UPDATE usuarios SET intentos_fallidos = %s WHERE id_usuario = %s",
                         (intentos, usuario["id_usuario"]))
@@ -87,6 +91,8 @@ def cambiar_contrasena(datos: CambioPropio, cur=Depends(obtener_conexion)):
             cur.execute("""UPDATE usuarios SET intentos_fallidos = 0,
                                bloqueado_hasta = CURRENT_TIMESTAMP + INTERVAL %s MINUTE
                            WHERE id_usuario = %s""", (MINUTOS_BLOQUEO, usuario["id_usuario"]))
+            log.warning("SEGURIDAD cuenta_bloqueada id_usuario=%s origen=cambiar_contrasena",
+                        usuario["id_usuario"])
         else:
             cur.execute("UPDATE usuarios SET intentos_fallidos = %s WHERE id_usuario = %s",
                         (intentos, usuario["id_usuario"]))
